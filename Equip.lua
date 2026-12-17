@@ -430,6 +430,9 @@ local function PrepareSetJob(name)
 
     local plan, count = BuildPlan(set.equip)
     if count == 0 then
+        -- No gear to move, but the set's helm/cloak choice still applies.
+        if set.helm ~= nil then ns.API.SetShowHelm(set.helm) end
+        if set.cloak ~= nil then ns.API.SetShowCloak(set.cloak) end
         HelloGearCharDB.currentSet = resolved
         Announce('"%s" already equipped', resolved)
         ns.Menu:Refresh()

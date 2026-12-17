@@ -18,9 +18,8 @@ function ns:Print(fmt, ...)
 end
 
 -- 1.15.9 moved Classic Era onto the modern shared UI codebase. Several
--- globals this addon would otherwise reach for are gone there (ShowHelm and
--- ShowCloak most notably - calling them unguarded is what broke ItemRack's
--- EquipSet). Everything version-sensitive is resolved once, here.
+-- globals this addon would otherwise reach for are gone there. Everything
+-- version-sensitive is resolved here.
 ns.API = {}
 ns.API.GetItemInfo         = (C_Item and C_Item.GetItemInfo) or GetItemInfo
 ns.API.GetItemInfoInstant  = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
@@ -32,13 +31,25 @@ ns.API.SetCVar             = (C_CVar and C_CVar.SetCVar) or SetCVar
 -- cooldowns are read from where the item actually is instead - see
 -- Items.GetCooldown.
 
--- ShowHelm()/ShowCloak() no longer exist; the CVars behind them still do.
+-- Helm and cloak visibility is a server-side character flag, set through
+-- ShowHelm()/ShowCloak(). Classic Era 1.15.9 still has both; there is no
+-- CVar behind them, so setting one changes nothing. Looked up at call time
+-- so a client without them is reported instead of failing silently.
+local function SetVisibility(fnName, show)
+    local fn = _G[fnName]
+    if type(fn) ~= "function" then
+        ns:Print("|cffff8080missing client API:|r %s - please report this", fnName)
+        return
+    end
+    fn(show and true or false)
+end
+
 function ns.API.SetShowHelm(show)
-    pcall(ns.API.SetCVar, "showHelm", show and "1" or "0")
+    SetVisibility("ShowHelm", show)
 end
 
 function ns.API.SetShowCloak(show)
-    pcall(ns.API.SetCVar, "showCloak", show and "1" or "0")
+    SetVisibility("ShowCloak", show)
 end
 
 ns.eventFrame = CreateFrame("Frame")
