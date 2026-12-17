@@ -1,6 +1,6 @@
 local ADDON_NAME, ns = ...
 ns.ADDON_NAME = ADDON_NAME
-ns.VERSION = "0.1.2"
+ns.VERSION = "0.1.3"
 
 -- Sentinel stored in a set's equip table to mean "this slot must be empty",
 -- as opposed to nil which means "leave whatever is in this slot alone".
