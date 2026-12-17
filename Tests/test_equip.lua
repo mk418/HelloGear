@@ -1090,6 +1090,21 @@ scenario("undressing without bag space reports it", function()
 end)
 
 ------------------------------------------------------------------
+scenario("moving sets changes the display order", function()
+    for _, name in ipairs({ "A", "B", "C", "D" }) do Sets:Create(name) end
+    local function order() return table.concat(Sets:Names(true), ",") end
+
+    check(Sets:Move("D", "B") == true, "a real move reports a change")
+    check(order() == "A,D,B,C", "a set moves in front of another")
+    check(Sets:Move("A", nil) == true and order() == "D,B,C,A", "nil puts it last")
+    check(Sets:Move("b", "D") == true and order() == "B,D,C,A", "names resolve case-insensitively")
+    check(Sets:Move("C", "A") == false and order() == "B,D,C,A", "dropping into its own gap changes nothing")
+    check(Sets:Move("C", "C") == false and order() == "B,D,C,A", "in front of itself changes nothing")
+    check(Sets:Move("Nope", "A") == false and order() == "B,D,C,A", "an unknown set changes nothing")
+    check(#HelloGearCharDB.order == 4, "no set is lost or duplicated")
+end)
+
+------------------------------------------------------------------
 print("")
 if failures == 0 then
     print(("ALL %d CHECKS PASSED"):format(tests))

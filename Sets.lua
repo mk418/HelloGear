@@ -139,6 +139,27 @@ function Sets:Rename(oldName, newName)
     return true
 end
 
+-- Put a set in front of another in the display order, or last when
+-- beforeName is nil. Takes a name rather than a position so it can't land
+-- off by one if the order list and the displayed list ever disagree.
+function Sets:Move(name, beforeName)
+    name = self:Resolve(name)
+    if not name or name == beforeName then return false end
+    local order = self:Order()
+    local from
+    for i, stored in ipairs(order) do
+        if stored == name then from = i break end
+    end
+    if not from then return false end
+    table.remove(order, from)
+    local to = #order + 1
+    for i, stored in ipairs(order) do
+        if stored == beforeName then to = i break end
+    end
+    table.insert(order, to, name)
+    return to ~= from
+end
+
 -- Set changes can happen through the paperdoll editor, Save, or a force
 -- import. A managed macro is deliberately updated in one place so it never
 -- keeps an obsolete weapon or shield after any of those paths.

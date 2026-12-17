@@ -26,6 +26,7 @@ local BUTTON_HALF = math.floor((PANEL_WIDTH - 34 - 16 - 4) / 2)  -- two per row
 local panel, toggle, scroll, content, scrollBar, statusText, editButton, equipButton, saveButton
 local bankGetButton, bankPutButton
 local rows = {}
+local drag             -- the row being dragged to a new place, if any
 local options          -- the per-set options popout
 local selected
 
@@ -293,7 +294,95 @@ end
 local function RowTooltip(self)
     ns.SetTooltip(self, self.setName)
     GameTooltip:AddLine("Click to select, double-click to equip", 0.6, 0.6, 0.6)
+    GameTooltip:AddLine("Drag to reorder", 0.6, 0.6, 0.6)
     GameTooltip:Show()
+end
+
+--------------------------------------------------------------------------
+-- Reordering by drag
+--
+-- The dragged row stays where it is, dimmed; a line marks the gap it will
+-- drop into. Dragging near the top or bottom of the list scrolls it, so a
+-- set can travel further than the visible rows.
+--------------------------------------------------------------------------
+
+local SCROLL_ZONE = 18     -- px from the list's edge where dragging scrolls
+local SCROLL_SPEED = 240   -- px per second
+
+local dropLine
+
+-- Which gap the cursor is nearest: 1 is above the first row, #names + 1
+-- below the last.
+local function DropSlot(count)
+    local _, y = GetCursorPosition()
+    y = y / content:GetEffectiveScale()
+    local offset = content:GetTop() - y
+    local slot = math.floor(offset / ROW_HEIGHT + 0.5) + 1
+    return math.max(1, math.min(slot, count + 1))
+end
+
+local function AutoScroll(elapsed)
+    if not scrollBar or not scrollBar:IsShown() then return end
+    local _, y = GetCursorPosition()
+    y = y / scroll:GetEffectiveScale()
+    local step
+    if y > scroll:GetTop() - SCROLL_ZONE then
+        step = -SCROLL_SPEED * elapsed
+    elseif y < scroll:GetBottom() + SCROLL_ZONE then
+        step = SCROLL_SPEED * elapsed
+    else
+        return
+    end
+    local _, max = scrollBar:GetMinMaxValues()
+    scrollBar:SetValue(math.max(0, math.min(scrollBar:GetValue() + step, max)))
+end
+
+local function DragUpdate(_, elapsed)
+    if not drag then return end
+    AutoScroll(elapsed)
+    drag.slot = DropSlot(drag.count)
+    dropLine:ClearAllPoints()
+    dropLine:SetPoint("LEFT", content, "TOPLEFT", 0, -(drag.slot - 1) * ROW_HEIGHT)
+    dropLine:SetPoint("RIGHT", content, "TOPRIGHT", 0, -(drag.slot - 1) * ROW_HEIGHT)
+    -- Dropping into either gap next to the row itself changes nothing, so
+    -- don't promise a move there.
+    dropLine:SetShown(drag.slot ~= drag.from and drag.slot ~= drag.from + 1)
+end
+
+local function EndDrag(apply)
+    if not drag then return end
+    local finished = drag
+    drag = nil
+    content:SetScript("OnUpdate", nil)
+    dropLine:Hide()
+    finished.row:SetAlpha(1)
+    finished.row:UnlockHighlight()
+    if apply and finished.slot then
+        local names = Sets:Names(true)
+        if Sets:Move(finished.name, names[finished.slot]) then
+            Panel:Refresh()
+        end
+    end
+end
+
+local function StartDrag(row)
+    if not dropLine then
+        dropLine = content:CreateTexture(nil, "OVERLAY")
+        dropLine:SetHeight(2)
+        dropLine:SetColorTexture(1, 0.82, 0, 1)
+        content:HookScript("OnHide", function() EndDrag(false) end)
+    end
+    local names = Sets:Names(true)
+    local from
+    for i, name in ipairs(names) do
+        if name == row.setName then from = i break end
+    end
+    if not from then return end
+    drag = { row = row, name = row.setName, from = from, count = #names }
+    GameTooltip_Hide()
+    row:SetAlpha(0.5)
+    row:LockHighlight()
+    content:SetScript("OnUpdate", DragUpdate)
 end
 
 local function CreateRow(index)
@@ -301,6 +390,7 @@ local function CreateRow(index)
     row:SetSize(ROW_WIDTH, ROW_HEIGHT)
     row:SetPoint("TOPLEFT", 0, -(index - 1) * ROW_HEIGHT)
     row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    row:RegisterForDrag("LeftButton")
 
     row.stripe = row:CreateTexture(nil, "BACKGROUND")
     row.stripe:SetAllPoints()
@@ -372,7 +462,11 @@ local function CreateRow(index)
         if dialog then dialog.data = name end
     end)
 
-    row:SetScript("OnEnter", RowTooltip)
+    row:SetScript("OnDragStart", StartDrag)
+    row:SetScript("OnDragStop", function() EndDrag(true) end)
+    row:SetScript("OnEnter", function(self)
+        if not drag then RowTooltip(self) end
+    end)
     row:SetScript("OnLeave", GameTooltip_Hide)
     row:SetScript("OnClick", function(self, button)
         if button == "RightButton" then

@@ -6,9 +6,9 @@ A gear set manager for World of Warcraft Classic Era. Written to replace ItemRac
 
 ## Why this exists
 
-ItemRack 4.23 calls `ShowHelm()` and `ShowCloak()` unguarded in `ItemRackEquip.lua`. Client 1.15.9 moved Classic Era onto the modern shared UI codebase, where both globals were removed in favour of the `showHelm` / `showCloak` CVars. Any set carrying a helm or cloak visibility flag now throws on equip.
+ItemRack stopped working reliably for us after client 1.15.9 moved Classic Era onto the modern shared UI codebase. The first diagnosis was that 1.15.9 had removed `ShowHelm()` and `ShowCloak()` in favour of `showHelm` / `showCloak` CVars. That was wrong: both functions still exist on 1.15.9, and other current Era addons call them. Helm and cloak visibility is a server-side character flag with no CVar behind it, so HelloGear calls the functions, and reports them as missing if a client ever drops them.
 
-That single break isn't worth a fork. The interesting part is that the surrounding code is 4000 lines of accumulated retail-era baggage — Titan's Grip, artifact weapons, Wrath jewelcrafting gem rules, a per-item cooldown queue system — for an addon whose job on Era is "put these items in these slots."
+A single break wouldn't be worth a fork anyway. The interesting part is that the surrounding code is 4000 lines of accumulated retail-era baggage — Titan's Grip, artifact weapons, Wrath jewelcrafting gem rules, a per-item cooldown queue system — for an addon whose job on Era is "put these items in these slots."
 
 ---
 
@@ -23,7 +23,7 @@ That single break isn't worth a fork. The interesting part is that the surroundi
 
 ## Current scope
 
-- **Sets** — create from worn gear, rename, delete, per-slot editing, per-character storage.
+- **Sets** — create from worn gear, rename, delete, reorder by drag, per-slot editing, per-character storage.
 - **Equipping** — one-click equip, toggle (equip / put back what it displaced), single-item swaps.
 - **ItemRack import** — sets, icons, hidden flags, helm/cloak toggles, deliberate-empty slots.
 - **Bank** — fetch a set's gear out of the bank, or put it away, while the bank window is open.
@@ -190,6 +190,8 @@ Edit mode is explicitly entered and exited rather than being implied by having a
 The two are separate because "the set clears this slot" and "the set ignores this slot" are genuinely different, and a single cycling click made you tour through states you didn't want to reach the one you did. Splitting them also means neither gesture can put the set into a state you can't see the name of.
 
 **Where the panel follows.** Switching to the Reputation or Skills tab leaves `CharacterFrame` shown but hides `PaperDollFrame`, so the panel hooks `PaperDollFrame` rather than its own parent. That hide is deliberately not recorded as "the user closed the panel", so it comes back when you switch to the paperdoll again.
+
+**Reordering is a drag.** The order list in `HelloGearCharDB.order` drives both the panel and the quick menu, so one gesture reorders both. Dragging a row dims it and draws a line in the gap it will drop into; dragging near the list's top or bottom edge scrolls it. Dropping into either gap next to the row itself would change nothing, so no line is drawn there. `Sets:Move` takes the name of the set to land in front of rather than a position, so it can't drop a set one place off if the stored order and the displayed list ever disagree. A drag in progress is cancelled if the panel closes.
 
 **What didn't fit.** A 200px column has room for the set list and Equip/Save. Renaming, the icon, the helm/cloak toggles and the menu-visibility flag are all things you set once and never touch again, so they moved behind a gear button on each row.
 
